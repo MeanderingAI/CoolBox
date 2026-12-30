@@ -1,4 +1,4 @@
-## DD
+// DD
 template<typename BW>
 using Shop = v<BW>;
 
@@ -13,7 +13,7 @@ using Garage = v<BW>;
 
 template<typename BW>
 using BB = v<BW>;
-## DD
+// DD
 
 template<typename F>
 using SH = BB<F>;

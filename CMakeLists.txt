@@ -10,6 +10,7 @@ set(EIGEN_TEST_CXX11 ON CACHE BOOL "Enable C++11/17 for Eigen" FORCE)
 set(CMAKE_MODULE_PATH "${CMAKE_MODULE_PATH};${CMAKE_SOURCE_DIR}/cmake")
 
 option(COOLBOX_STANDALONE_INSTALL "Build only the standalone C++ installation libraries" OFF)
+option(BUILD_PYTHON_BINDINGS "Build Python bindings" OFF)
 if(NOT COOLBOX_STANDALONE_INSTALL)
     include(cmake/FindAllDependencies.cmake)
 endif()
@@ -444,9 +445,6 @@ if(COOLBOX_INSTALL_PACKAGE)
         message(WARNING "COOLBOX_INSTALL_PACKAGE=ON but no exportable CoolBox library targets were found.")
     endif()
 endif()
-
-# Option to build Python bindings
-option(BUILD_PYTHON_BINDINGS "Build Python bindings" OFF)
 
 # Add Python bindings if requested
 if(BUILD_PYTHON_BINDINGS AND NOT COOLBOX_STANDALONE_INSTALL AND NOT _coolbox_skip_pybind11)

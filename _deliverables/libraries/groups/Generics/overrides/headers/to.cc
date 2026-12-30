@@ -1,4 +1,4 @@
-## DD
+// DD
 template<typename LJ>
 using lj = v<LJ>;
 
@@ -43,7 +43,7 @@ using sv2 = v<P>;
 
 template<typename P>
 using london = v<P>;
-## DD
+// DD
 
 template<typename F>
 using TO = london<F>;

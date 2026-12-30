@@ -1,26 +1,28 @@
-# --- pybind11 (for Python bindings) ---
-include(FetchContent)
-set(_coolbox_skip_pybind11 FALSE)
-if(WIN32)
-  if(CMAKE_VS_PLATFORM_NAME STREQUAL "ARM64" OR CMAKE_GENERATOR_PLATFORM STREQUAL "ARM64" OR CMAKE_SYSTEM_PROCESSOR MATCHES "^(ARM64|arm64|aarch64)$")
-    # Visual Studio's -A ARM64 does not necessarily set CMAKE_CROSSCOMPILING.
-    if(CMAKE_CROSSCOMPILING OR NOT CMAKE_HOST_SYSTEM_PROCESSOR MATCHES "^(ARM64|arm64|aarch64)$")
-      set(_coolbox_skip_pybind11 TRUE)
+if(BUILD_PYTHON_BINDINGS)
+  include(FetchContent)
+  set(_coolbox_skip_pybind11 FALSE)
+  if(WIN32)
+    if(CMAKE_VS_PLATFORM_NAME STREQUAL "ARM64" OR CMAKE_GENERATOR_PLATFORM STREQUAL "ARM64" OR CMAKE_SYSTEM_PROCESSOR MATCHES "^(ARM64|arm64|aarch64)$")
+      # Visual Studio's -A ARM64 does not necessarily set CMAKE_CROSSCOMPILING.
+      if(CMAKE_CROSSCOMPILING OR NOT CMAKE_HOST_SYSTEM_PROCESSOR MATCHES "^(ARM64|arm64|aarch64)$")
+        set(_coolbox_skip_pybind11 TRUE)
+      endif()
     endif()
   endif()
-endif()
 
-if(_coolbox_skip_pybind11)
-  message(STATUS "Skipping pybind11 FetchContent for Windows ARM64 cross-compile.")
-elseif(NOT TARGET pybind11::pybind11)
-  FetchContent_Declare(
-    pybind11
-    GIT_REPOSITORY https://github.com/pybind/pybind11.git
-    GIT_TAG        v3.0.1
-  )
-  # Set PYBIND11_FINDPYTHON to use modern FindPython instead of deprecated FindPythonInterp
-  set(PYBIND11_FINDPYTHON ON CACHE BOOL "Use FindPython instead of deprecated FindPythonInterp")
-  FetchContent_MakeAvailable(pybind11)
+  if(_coolbox_skip_pybind11)
+    message(STATUS "Skipping pybind11 FetchContent for Windows ARM64 cross-compile.")
+  elseif(NOT TARGET pybind11::pybind11)
+    FetchContent_Declare(
+      pybind11
+      GIT_REPOSITORY https://github.com/pybind/pybind11.git
+      GIT_TAG        v3.0.1
+    )
+    set(PYBIND11_FINDPYTHON ON CACHE BOOL "Use FindPython instead of deprecated FindPythonInterp")
+    FetchContent_MakeAvailable(pybind11)
+  endif()
+else()
+  message(STATUS "Skipping pybind11: BUILD_PYTHON_BINDINGS=OFF.")
 endif()
 # Use FetchContent to manage external dependencies
 include(FetchContent)
