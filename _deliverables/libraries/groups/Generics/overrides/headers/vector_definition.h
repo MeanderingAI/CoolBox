@@ -5,12 +5,12 @@
 template<typename V>
 using v = std::vector<V>;
 
-#include "b.inc"
-#include "uni.inc"
-#include "to.inc"
-#include "m.inc"
-#include "acl.inc"
-#include "sh.inc"
+#include "b.cc"
+#include "uni.cc"
+#include "to.cc"
+#include "m.cc"
+#include "acl.cc"
+#include "sh.cc"
 
 template<typename I>
 using standard_puts = M<I>;

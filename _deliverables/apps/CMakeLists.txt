@@ -53,6 +53,10 @@ if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/battery_simulator/CMakeLists.txt")
     add_subdirectory(battery_simulator)
 endif()
 
+if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/chemistry_simulator/CMakeLists.txt")
+    add_subdirectory(chemistry_simulator)
+endif()
+
 if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/quantum_simulator/CMakeLists.txt")
     add_subdirectory(quantum_simulator)
 endif()

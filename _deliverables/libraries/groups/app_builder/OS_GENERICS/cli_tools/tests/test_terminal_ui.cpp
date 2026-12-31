@@ -247,3 +247,60 @@ TEST(TerminalMenu, NavigateActivateAndScroll) {
     EXPECT_FALSE(empty.handle({Key::enter}).has_value());
     EXPECT_THROW((Menu({"\n"})), std::invalid_argument);
 }
+
+TEST(TerminalTableEditor, EditCommitCancelAndCursorKeys) {
+    TableEditor editor({"Name", "Qty"}, {{"apple", "3"}, {"pear", "7"}});
+    EXPECT_FALSE(editor.editing());
+    editor.handle({Key::right});
+    EXPECT_FALSE(editor.handle({Key::enter}).has_value());
+    EXPECT_TRUE(editor.editing());
+    editor.handle({Key::backspace});
+    editor.handle({Key::text, '4'});
+    editor.handle({Key::text, '2'});
+    const auto edit = editor.handle({Key::enter});
+    ASSERT_TRUE(edit.has_value());
+    EXPECT_EQ(edit->row, 0U);
+    EXPECT_EQ(edit->column, 1U);
+    EXPECT_EQ(edit->text, "42");
+    EXPECT_EQ(editor.cell(0, 1), "42");
+    EXPECT_FALSE(editor.editing());
+    editor.handle({Key::enter});
+    editor.handle({Key::home});
+    editor.handle({Key::delete_key});
+    editor.handle({Key::text, 'x'});
+    editor.handle({Key::escape});
+    EXPECT_FALSE(editor.editing());
+    EXPECT_EQ(editor.cell(0, 1), "42");
+}
+
+TEST(TerminalTableEditor, RenderShowsEditLine) {
+    TableEditor editor({"Name"}, {{"apple"}});
+    editor.handle({Key::enter});
+    editor.handle({Key::text, 's'});
+    Frame frame(14, 4);
+    editor.render(frame);
+    EXPECT_NE(frame.plain_text().find("Edit: apples"), std::string::npos);
+    editor.handle({Key::escape});
+    editor.render(frame);
+    EXPECT_EQ(frame.plain_text().find("Edit: "), std::string::npos);
+}
+
+TEST(TerminalTableEditor, ReadOnlyColumnsBoundsAndValidation) {
+    TableEditor editor({"ID", "Name"}, {{"0", "apple"}}, {false, true});
+    editor.handle({Key::enter});
+    EXPECT_FALSE(editor.editing());
+    editor.handle({Key::right});
+    editor.handle({Key::enter});
+    EXPECT_TRUE(editor.editing());
+    editor.handle({Key::escape});
+    editor.set_cell(0, 1, "pear");
+    EXPECT_EQ(editor.cell(0, 1), "pear");
+    EXPECT_EQ(editor.row_count(), 1U);
+    EXPECT_EQ(editor.column_count(), 2U);
+    EXPECT_THROW((TableEditor({"A"}, {}, {true, false})), std::invalid_argument);
+    EXPECT_THROW(editor.set_cell(5, 0, "x"), std::out_of_range);
+    EXPECT_THROW(editor.set_cell(0, 0, "\x1b"), std::invalid_argument);
+    TableEditor empty({"A"}, {});
+    EXPECT_FALSE(empty.handle({Key::enter}).has_value());
+    EXPECT_FALSE(empty.editing());
+}

@@ -636,6 +636,22 @@ std::vector<TextPosition> TableViewer::selection() const {
     return result;
 }
 
+const std::string& TableViewer::cell(std::size_t row, std::size_t column) const {
+    if (row >= rows_.size() || column >= headers_.size()) {
+        throw std::out_of_range("Table cell outside bounds");
+    }
+    return rows_[row][column];
+}
+
+void TableViewer::set_cell(std::size_t row, std::size_t column, std::string value) {
+    if (row >= rows_.size() || column >= headers_.size()) {
+        throw std::out_of_range("Table cell outside bounds");
+    }
+    printable(value);
+    widths_[column] = std::min<std::size_t>(30, std::max(widths_[column], value.size()));
+    rows_[row][column] = std::move(value);
+}
+
 bool TableViewer::handle(const KeyEvent& event) {
     if (event.control || event.alt) return false;
     if (event.key == Key::escape) {
@@ -707,6 +723,87 @@ void TableViewer::render(Frame& frame) {
         "Row " + std::to_string(active_.row + 1) + " Col " + std::to_string(active_.column + 1) +
         " Selected " + std::to_string(selected_.size()) +
         (mode_ == SelectionMode::rows ? " rows" : " cells"));
+}
+
+TableEditor::TableEditor(std::vector<std::string> headers,
+                         std::vector<std::vector<std::string>> rows,
+                         std::vector<bool> editable_columns)
+    : viewer_(std::move(headers), std::move(rows)), editable_(std::move(editable_columns)) {
+    if (!editable_.empty() && editable_.size() != viewer_.column_count()) {
+        throw std::invalid_argument("Editable column flags must match column count");
+    }
+}
+
+const std::string& TableEditor::cell(std::size_t row, std::size_t column) const {
+    return viewer_.cell(row, column);
+}
+
+void TableEditor::set_cell(std::size_t row, std::size_t column, std::string value) {
+    viewer_.set_cell(row, column, std::move(value));
+}
+
+std::optional<TableEditor::Edit> TableEditor::handle(const KeyEvent& event) {
+    if (!editing_) {
+        if (event.key == Key::enter && !event.control && !event.alt) {
+            const auto active = viewer_.active_cell();
+            if (!active) return {};
+            if (!editable_.empty() && !editable_[active->column]) return {};
+            editing_ = true;
+            buffer_ = viewer_.cell(active->row, active->column);
+            cursor_ = buffer_.size();
+        } else {
+            viewer_.handle(event);
+        }
+        return {};
+    }
+    switch (event.key) {
+        case Key::enter: {
+            const auto active = viewer_.active_cell();
+            editing_ = false;
+            viewer_.set_cell(active->row, active->column, buffer_);
+            return Edit{active->row, active->column, buffer_};
+        }
+        case Key::escape:
+            editing_ = false;
+            return {};
+        case Key::left:
+            if (cursor_) --cursor_;
+            return {};
+        case Key::right:
+            if (cursor_ < buffer_.size()) ++cursor_;
+            return {};
+        case Key::home:
+            cursor_ = 0;
+            return {};
+        case Key::end:
+            cursor_ = buffer_.size();
+            return {};
+        case Key::backspace:
+            if (cursor_) buffer_.erase(--cursor_, 1);
+            return {};
+        case Key::delete_key:
+            if (cursor_ < buffer_.size()) buffer_.erase(cursor_, 1);
+            return {};
+        case Key::text:
+            if (!event.control && !event.alt && event.character >= 32 && event.character <= 126) {
+                buffer_.insert(cursor_++, 1, event.character);
+            }
+            return {};
+        default:
+            return {};
+    }
+}
+
+void TableEditor::render(Frame& frame) {
+    viewer_.render(frame);
+    if (!editing_) return;
+    const std::string label = "Edit: ";
+    frame.status_bar(label + buffer_);
+    const auto x = label.size() + cursor_;
+    if (x < frame.width()) {
+        frame.put(x, frame.height() - 1,
+                  cursor_ < buffer_.size() ? buffer_[cursor_] : ' ', Style::cursor);
+    }
 }
 
 Menu::Menu(std::vector<std::string> items) : items_(std::move(items)) {

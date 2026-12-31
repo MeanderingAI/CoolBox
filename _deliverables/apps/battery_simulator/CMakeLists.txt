@@ -3,10 +3,14 @@ project(battery_simulator LANGUAGES CXX)
 
 add_executable(battery_simulator
     cnc/main.cpp
+    cnc/script_parser.cpp
+    cnc/simulator.cpp
+    cnc/random_test.cpp
 )
 
 target_link_libraries(battery_simulator PRIVATE
     battery
+    chemistry_particle_simulation
     cli_tools
     optimization_factory
 )

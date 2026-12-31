@@ -465,9 +465,6 @@ if(COOLBOX_INSTALL_PACKAGE)
     endif()
 endif()
 
-# Option to build Python bindings
-option(BUILD_PYTHON_BINDINGS "Build Python bindings" OFF)
-
 # Add Python bindings if requested
 if(BUILD_PYTHON_BINDINGS AND NOT COOLBOX_STANDALONE_INSTALL AND NOT _coolbox_skip_pybind11)
     if(TARGET ml_core)

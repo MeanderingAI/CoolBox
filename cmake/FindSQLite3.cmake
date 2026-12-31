@@ -97,29 +97,62 @@ if(NOT SQLite3_LIBRARY)
     find_library(SQLite3_LIBRARY NAMES sqlite3 sqlite3.lib)
 endif()
 
+option(COOLBOX_SQLITE_ALLOW_FETCH "Build SQLite from pinned source when no installed SDK is found" ON)
+if((NOT SQLite3_LIBRARY OR NOT SQLite3_INCLUDE_DIR) AND COOLBOX_SQLITE_ALLOW_FETCH)
+    include(FetchContent)
+    include(GNUInstallDirs)
+    if(POLICY CMP0135)
+        cmake_policy(SET CMP0135 NEW)
+    endif()
+    message(STATUS "SQLite3 SDK not found; building SQLite 3.50.4 from source.")
+    FetchContent_Declare(
+        coolbox_sqlite_amalgamation
+        URL https://www.sqlite.org/2025/sqlite-amalgamation-3500400.zip
+        URL_HASH SHA3_256=f131b68e6ba5fb891cc13ebb5ff9555054c77294cb92d8d1268bad5dba4fa2a1
+    )
+    FetchContent_MakeAvailable(coolbox_sqlite_amalgamation)
+
+    if(NOT TARGET coolbox_bundled_sqlite3)
+        add_library(coolbox_bundled_sqlite3 STATIC
+            "${coolbox_sqlite_amalgamation_SOURCE_DIR}/sqlite3.c"
+        )
+        set_target_properties(coolbox_bundled_sqlite3 PROPERTIES
+            POSITION_INDEPENDENT_CODE ON
+            PUBLIC_HEADER "${coolbox_sqlite_amalgamation_SOURCE_DIR}/sqlite3.h"
+        )
+        target_include_directories(coolbox_bundled_sqlite3 PUBLIC
+            "$<BUILD_INTERFACE:${coolbox_sqlite_amalgamation_SOURCE_DIR}>"
+            "$<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>"
+        )
+        find_package(Threads REQUIRED)
+        target_link_libraries(coolbox_bundled_sqlite3 PRIVATE Threads::Threads ${CMAKE_DL_LIBS})
+    endif()
+    if(NOT TARGET SQLite::SQLite3)
+        add_library(SQLite::SQLite3 ALIAS coolbox_bundled_sqlite3)
+    endif()
+    set(SQLite3_LIBRARY coolbox_bundled_sqlite3)
+    set(SQLite3_INCLUDE_DIR "${coolbox_sqlite_amalgamation_SOURCE_DIR}")
+endif()
+
+if(SQLite3_INCLUDE_DIR AND EXISTS "${SQLite3_INCLUDE_DIR}/sqlite3.h")
+    file(STRINGS "${SQLite3_INCLUDE_DIR}/sqlite3.h" _sqlite3_version_line
+        REGEX "^#define SQLITE_VERSION[ \t]+\"[0-9.]+\""
+    )
+    if(_sqlite3_version_line MATCHES "\"([0-9.]+)\"")
+        set(SQLite3_VERSION "${CMAKE_MATCH_1}")
+    endif()
+endif()
+
 include(FindPackageHandleStandardArgs)
 find_package_handle_standard_args(SQLite3
     REQUIRED_VARS SQLite3_LIBRARY SQLite3_INCLUDE_DIR
     VERSION_VAR SQLite3_VERSION
 )
 
-if(NOT SQLite3_FOUND)
-    message("")
-    message(WARNING "SQLite3 development files not found!")
-    message("")
-    message(STATUS "To build this project, you must install SQLite3 development files.")
-    message(STATUS "On Windows: Use vcpkg (https://github.com/microsoft/vcpkg): vcpkg install sqlite3")
-    message(STATUS "  Or download prebuilt binaries from https://www.sqlite.org/download.html and set the SQLITE3_ROOT environment variable.")
-    message(STATUS "On macOS: brew install sqlite3")
-    message(STATUS "On Linux: sudo apt-get install libsqlite3-dev")
-    message("")
-    message(FATAL_ERROR "SQLite3 not found. See instructions above.")
-endif()
-
 if(SQLite3_FOUND)
     set(SQLite3_LIBRARIES ${SQLite3_LIBRARY})
     set(SQLite3_INCLUDE_DIRS ${SQLite3_INCLUDE_DIR})
-    if(NOT TARGET SQLite::SQLite3)
+    if(NOT TARGET SQLite::SQLite3 AND NOT TARGET coolbox_bundled_sqlite3)
         add_library(SQLite::SQLite3 UNKNOWN IMPORTED)
         set_target_properties(SQLite::SQLite3 PROPERTIES
             IMPORTED_LOCATION "${SQLite3_LIBRARY}"

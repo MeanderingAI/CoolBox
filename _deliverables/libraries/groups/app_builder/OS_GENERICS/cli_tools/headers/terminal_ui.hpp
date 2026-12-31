@@ -118,6 +118,10 @@ public:
     bool selected(std::size_t row, std::size_t column) const;
     std::vector<TextPosition> selection() const;
     void clear_selection();
+    std::size_t row_count() const { return rows_.size(); }
+    std::size_t column_count() const { return headers_.size(); }
+    const std::string& cell(std::size_t row, std::size_t column) const;
+    void set_cell(std::size_t row, std::size_t column, std::string value);
 
 private:
     std::vector<std::string> headers_;
@@ -130,6 +134,40 @@ private:
     std::size_t top_ = 0;
     std::size_t first_column_ = 0;
     std::size_t page_rows_ = 10;
+};
+
+// A table with inline editing of the active cell. Enter begins editing (shown
+// in an edit line over the status bar), Enter commits and reports the edit,
+// Esc cancels. All other keys navigate like TableViewer while not editing.
+class TableEditor {
+public:
+    struct Edit {
+        std::size_t row = 0;
+        std::size_t column = 0;
+        std::string text;
+    };
+
+    // editable_columns: one flag per column; empty means every column is editable.
+    TableEditor(std::vector<std::string> headers,
+                std::vector<std::vector<std::string>> rows,
+                std::vector<bool> editable_columns = {});
+    bool editing() const { return editing_; }
+    std::optional<TextPosition> active_cell() const { return viewer_.active_cell(); }
+    std::size_t row_count() const { return viewer_.row_count(); }
+    std::size_t column_count() const { return viewer_.column_count(); }
+    const std::string& cell(std::size_t row, std::size_t column) const;
+    void set_cell(std::size_t row, std::size_t column, std::string value);
+    // Returns a committed edit, already applied to the table. The caller may
+    // validate it and overwrite the cell with set_cell to reject or normalize.
+    std::optional<Edit> handle(const KeyEvent& event);
+    void render(Frame& frame);
+
+private:
+    TableViewer viewer_;
+    std::vector<bool> editable_;
+    bool editing_ = false;
+    std::string buffer_;
+    std::size_t cursor_ = 0;
 };
 
 class Menu {

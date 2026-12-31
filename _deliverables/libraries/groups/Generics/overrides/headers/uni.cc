@@ -1,5 +1,5 @@
 
-# DD
+// DD
 template<typename S>
 using ucla = v<S>;
 
@@ -41,7 +41,7 @@ using ucsd = v<S>;
 
 template<typename S>
 using ucsd2 = v<S>;
-# DD
+// DD
 
 template<typename F>
 using UNI = ucsd<F>;

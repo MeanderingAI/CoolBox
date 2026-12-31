@@ -4,6 +4,7 @@ build-consumer/
 build_*
 !_scripts/build_scripts/
 !_scripts/build_scripts/**
+!_scripts/build_deliverable.py
 build_lsp
 build-test
 build-emscripten-local-check

@@ -1,4 +1,4 @@
-## DD
+// DD
 template<typename B>
 using mlb = v<B>; //main logic board
 
@@ -52,7 +52,7 @@ using abb = atd::vector<WB>; //only
 
 template <typename WB>
 using coffee = std::vector<WB>; //only
-## DD
+// DD
 
 template<typename F>
 using ACL = abb<F>;
