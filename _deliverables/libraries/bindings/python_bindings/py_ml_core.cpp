@@ -24,11 +24,12 @@
 #include "dimensionality_reduction/knn.h"
 #include "dimensionality_reduction/umap.h"
 #include "kmeans/kmeans.h"
-#include "tensor.h"
-#include "layer.h"
-#include "loss.h"
-#include "optimizer.h"
-#include "neural_network.h"
+#include "DL/layers/include/tensor.h"
+#include "DL/layers/include/tensor_backend.h"
+#include "DL/layers/include/layer.h"
+#include "DL/loss/include/loss.h"
+#include "DL/optimizer/include/optimizer.h"
+#include "DL/wrapper/include/neural_network.h"
 #include "computer_vision/image.h"
 #include "computer_vision/transforms.h"
 #include "computer_vision/pipeline.h"
@@ -55,6 +56,11 @@ void bind_data_structures(py::module_& module);
 void bind_matrix(py::module_& module);
 void bind_opt_math_finance(py::module_& module);
 void bind_sql(py::module_& module);
+void bind_deep_learning_extensions(py::module_& module);
+void bind_deep_learning_agents(py::module_& module);
+void bind_deep_learning_explainability(py::module_& module);
+void bind_llm(py::module_& module);
+void bind_agent_runtime(py::module_& module);
 
 PYBIND11_MODULE(ml_core, m) {
     m.doc() = "Machine Learning Core Library Python Bindings";
@@ -493,6 +499,58 @@ PYBIND11_MODULE(ml_core, m) {
     // Deep Learning Module
     py::module_ dl_module = m.def_submodule("deep_learning", "Deep Learning neural networks");
 
+    py::enum_<ml::deep_learning::TensorBackend>(dl_module, "TensorBackend")
+        .value("CPU", ml::deep_learning::TensorBackend::CPU)
+        .value("VULKAN", ml::deep_learning::TensorBackend::VULKAN)
+        .value("AUTO", ml::deep_learning::TensorBackend::AUTO);
+    py::enum_<ml::deep_learning::TensorPrecision>(
+        dl_module, "TensorPrecision")
+        .value("AUTO", ml::deep_learning::TensorPrecision::AUTO)
+        .value("FP64", ml::deep_learning::TensorPrecision::FP64)
+        .value("FP32", ml::deep_learning::TensorPrecision::FP32)
+        .value("FP16", ml::deep_learning::TensorPrecision::FP16)
+        .value("BF16", ml::deep_learning::TensorPrecision::BF16);
+    dl_module.def(
+        "set_tensor_backend", &ml::deep_learning::set_tensor_backend,
+        py::arg("backend"));
+    dl_module.def(
+        "tensor_backend", &ml::deep_learning::tensor_backend);
+    dl_module.def(
+        "active_tensor_backend", &ml::deep_learning::active_tensor_backend);
+    dl_module.def(
+        "set_tensor_precision",
+        &ml::deep_learning::set_tensor_precision,
+        py::arg("precision"));
+    dl_module.def(
+        "tensor_precision",
+        &ml::deep_learning::tensor_precision);
+    dl_module.def(
+        "active_tensor_precision",
+        &ml::deep_learning::active_tensor_precision);
+    dl_module.def(
+        "tensor_precision_available",
+        &ml::deep_learning::tensor_precision_available,
+        py::arg("precision"));
+    dl_module.def(
+        "set_tensor_cpu_threads",
+        &ml::deep_learning::set_tensor_cpu_threads,
+        py::arg("thread_count"));
+    dl_module.def(
+        "tensor_cpu_threads",
+        &ml::deep_learning::tensor_cpu_threads);
+    dl_module.def(
+        "tensor_backend_available",
+        &ml::deep_learning::tensor_backend_available,
+        py::arg("backend"));
+    dl_module.def(
+        "tensor_backend_device_name",
+        &ml::deep_learning::tensor_backend_device_name,
+        py::arg("backend"));
+    dl_module.def(
+        "tensor_backend_unavailable_reason",
+        &ml::deep_learning::tensor_backend_unavailable_reason,
+        py::arg("backend"));
+
     // Tensor class
     py::class_<ml::deep_learning::Tensor>(dl_module, "Tensor")
         .def(py::init<const std::vector<size_t>&>())
@@ -617,6 +675,8 @@ PYBIND11_MODULE(ml_core, m) {
              py::arg("epochs"),
              py::arg("batch_size") = 32,
              py::arg("verbose") = true);
+
+    bind_llm(dl_module);
 
     dl_module.def("binary_classifier",
                      [](int input_dim, const std::vector<int>& hidden_dims) {
@@ -836,6 +896,11 @@ PYBIND11_MODULE(ml_core, m) {
                      py::arg("num_layers") = 6,
                      py::arg("ff_dim") = 2048,
                      "Create an example language-model network.");
+
+    bind_deep_learning_extensions(dl_module);
+    bind_deep_learning_agents(dl_module);
+    bind_agent_runtime(dl_module);
+    bind_deep_learning_explainability(dl_module);
 
     // Computer Vision Module
     py::module_ cv_module = m.def_submodule("computer_vision", "Computer Vision algorithms");
@@ -1262,9 +1327,31 @@ PYBIND11_MODULE(ml_core, m) {
     py::class_<distributed::DistributedContext, std::shared_ptr<distributed::DistributedContext>>(
         dist_module, "DistributedContext")
         .def(py::init<int, int>())
+        .def(py::init<int, int, std::string>(),
+             py::arg("world_size"), py::arg("rank"),
+             py::arg("cluster_id"))
         .def("send", &distributed::DistributedContext::send)
         .def("receive", &distributed::DistributedContext::receive,
              py::arg("source_rank") = -1)
+        .def(
+            "receive_for",
+            [](distributed::DistributedContext& context,
+               int timeout_ms,
+               int source_rank) -> py::object {
+                distributed::Message message;
+                bool received = false;
+                {
+                    py::gil_scoped_release release;
+                    received = context.receive_for(
+                        message, timeout_ms, source_rank);
+                }
+                if (!received) {
+                    return py::none();
+                }
+                return py::cast(std::move(message));
+            },
+            py::arg("timeout_ms"),
+            py::arg("source_rank") = -1)
         .def("broadcast", &distributed::DistributedContext::broadcast)
         .def("scatter", &distributed::DistributedContext::scatter)
         .def("gather", &distributed::DistributedContext::gather)
@@ -1273,7 +1360,10 @@ PYBIND11_MODULE(ml_core, m) {
         .def("barrier", &distributed::DistributedContext::barrier)
         .def("rank", &distributed::DistributedContext::rank)
         .def("world_size", &distributed::DistributedContext::world_size)
-        .def("is_master", &distributed::DistributedContext::is_master);
+        .def("is_master", &distributed::DistributedContext::is_master)
+        .def_property_readonly(
+            "cluster_id",
+            &distributed::DistributedContext::cluster_id);
 
     // DataPartitioner class
     py::class_<distributed::DataPartitioner>(dist_module, "DataPartitioner")
